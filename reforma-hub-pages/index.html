@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Reforma Hub — Gestão de obras, tarefas, áreas e orçamento 100% no navegador, pronta para GitHub Pages." />
+  <title>Reforma Hub — Gestão de Obras</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b8532a'/%3E%3Cpath d='M7 16.5L16 8l9 8.5v7.5a1 1 0 0 1-1 1h-5v-6h-6v6H8a1 1 0 0 1-1-1v-7.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5 12 3l9 7.5"></path>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title" id="appTitle">Reforma Hub</h1>
+            <p class="brand-sub">Gestão de Obras · Static / Local-First</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <label class="sr-only" for="projectFilter">Selecionar obra</label>
+          <select id="projectFilter" class="select-pill" title="Filtrar por obra"></select>
+
+          <button type="button" id="syncBtn" class="btn btn-subtle" title="Sincronizar, gerar link ou fazer backup">
+            <span class="status-dot" id="syncDot"></span>
+            <span id="syncLabel">Salvo local</span>
+          </button>
+
+          <button type="button" id="themeBtn" class="btn btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+            <svg id="themeIconSun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+
+          <button type="button" id="newTaskTopBtn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+            <span>Nova tarefa</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <nav class="tabbar" aria-label="Seções">
+        <div class="tabbar-inner">
+          <button type="button" class="tab active" data-tab="overview">Visão Geral</button>
+          <button type="button" class="tab" data-tab="tasks">Tarefas <span class="tab-badge" id="tasksCountBadge">0</span></button>
+          <button type="button" class="tab" data-tab="budget">Orçamento &amp; Fornecedores</button>
+          <button type="button" class="tab" data-tab="projects">Obras &amp; Áreas</button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- INCOMING LINK BANNER -->
+    <div id="incomingBanner" class="banner hidden" role="status">
+      <div class="banner-inner">
+        <div class="banner-text">
+          <strong>Dados recebidos via link compartilhado</strong>
+          <span id="incomingBannerMeta"></span>
+        </div>
+        <div class="banner-actions">
+          <button type="button" id="incomingMergeBtn" class="btn btn-subtle btn-sm">Mesclar (por versão)</button>
+          <button type="button" id="incomingReplaceBtn" class="btn btn-primary btn-sm">Substituir tudo</button>
+          <button type="button" id="incomingDismissBtn" class="btn btn-ghost btn-sm">Ignorar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+      <!-- TAB: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active" aria-label="Visão Geral">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="dashboard-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Progresso por Área</h2>
+                <p class="card-sub">Clique em uma área para abrir suas tarefas filtradas</p>
+              </div>
+            </div>
+            <div id="areasProgressList" class="progress-list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Distribuição por Status</h2>
+                <p class="card-sub">Avanço físico das entregas selecionadas</p>
+              </div>
+            </div>
+            <div id="statusDistribution" class="status-dist"></div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Orçado vs. Realizado por Categoria</h2>
+                <p class="card-sub">Maiores grupos de custo na obra filtrada</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto-tab="budget">Ver orçamento</button>
+            </div>
+            <div id="categoryChart" class="cat-chart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Pontos de Atenção</h2>
+                <p class="card-sub">Alta prioridade, pausadas, atrasadas ou acima do orçado</p>
+              </div>
+            </div>
+            <div id="attentionList" class="attention-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB: TASKS -->
+      <section id="tab-tasks" class="tab-panel" aria-label="Tarefas">
+        <div class="toolbar card">
+          <div class="toolbar-row">
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input type="search" id="taskSearch" placeholder="Buscar por tarefa, fornecedor ou observação (atalho: /)" />
+            </div>
+
+            <div class="view-toggle" role="group" aria-label="Modo de visualização">
+              <button type="button" id="viewTableBtn" class="toggle-btn active">Tabela</button>
+              <button type="button" id="viewKanbanBtn" class="toggle-btn">Kanban</button>
+            </div>
+
+            <button type="button" id="exportTasksCsvBtn" class="btn btn-subtle btn-sm">Exportar CSV</button>
+          </div>
+
+          <div class="filters-row">
+            <select id="filterArea" aria-label="Filtrar por área"></select>
+            <select id="filterCategory" aria-label="Filtrar por categoria"></select>
+            <select id="filterStatus" aria-label="Filtrar por status">
+              <option value="all">Todos os status</option>
+              <option value="pendente">Pendente</option>
+              <option value="em_andamento">Em andamento</option>
+              <option value="pausado">Pausado</option>
+              <option value="concluido">Concluído</option>
+            </select>
+            <select id="filterPriority" aria-label="Filtrar por prioridade">
+              <option value="all">Todas as prioridades</option>
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="baixa">Baixa</option>
+            </select>
+            <select id="sortTasks" aria-label="Ordenar tarefas">
+              <option value="priority">Ordenar: Prioridade</option>
+              <option value="due_date">Ordenar: Prazo</option>
+              <option value="estimated_desc">Ordenar: Maior valor orçado</option>
+              <option value="progress_asc">Ordenar: Menor progresso</option>
+              <option value="updated_desc">Ordenar: Última edição</option>
+              <option value="title_asc">Ordenar: Título (A–Z)</option>
+            </select>
+            <button type="button" id="clearFiltersBtn" class="btn btn-ghost btn-sm">Limpar filtros</button>
+          </div>
+        </div>
+
+        <div id="tasksTableView" class="card table-card">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tarefa / Obra</th>
+                  <th>Categoria</th>
+                  <th>Status</th>
+                  <th>Prior.</th>
+                  <th>Progresso</th>
+                  <th class="num">Orçado</th>
+                  <th class="num">Realizado</th>
+                  <th>Prazo</th>
+                  <th class="actions-col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tasksTableBody"></tbody>
+            </table>
+          </div>
+          <div id="tasksEmptyState" class="empty-state hidden">
+            <p>Nenhuma tarefa encontrada com os filtros atuais.</p>
+            <button type="button" class="btn btn-subtle btn-sm" id="emptyResetFiltersBtn">Resetar filtros</button>
+          </div>
+        </div>
+
+        <div id="tasksKanbanView" class="kanban-board hidden"></div>
+      </section>
+
+      <!-- TAB: BUDGET -->
+      <section id="tab-budget" class="tab-panel" aria-label="Orçamento e Fornecedores">
+        <div class="kpi-grid" id="budgetKpiGrid"></div>
+
+        <div class="toolbar card">
+          <div class="toolbar-row">
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input type="search" id="budgetSearch" placeholder="Filtrar item ou fornecedor..." />
+            </div>
+
+            <select id="budgetPaymentFilter" aria-label="Filtrar por situação financeira">
+              <option value="all">Todas as situações</option>
+              <option value="em_aberto">Em aberto</option>
+              <option value="cotado">Cotado</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="pago">Pago</option>
+            </select>
+
+            <select id="budgetSupplierFilter" aria-label="Filtrar por fornecedor"></select>
+
+            <button type="button" id="exportBudgetCsvBtn" class="btn btn-subtle btn-sm">Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-header">
+            <div>
+              <h2>Planilha de Orçamento (edição rápida)</h2>
+              <p class="card-sub">Altere valores e status de pagamento inline — tudo atualiza a Visão Geral automaticamente</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item / Obra</th>
+                  <th>Fornecedor</th>
+                  <th>Situação</th>
+                  <th class="num">Orçado (R$)</th>
+                  <th class="num">Realizado (R$)</th>
+                  <th class="num">Saldo</th>
+                </tr>
+              </thead>
+              <tbody id="budgetTableBody"></tbody>
+              <tfoot id="budgetTableFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Resumo por Fornecedor</h2>
+              <p class="card-sub">Consolidado de itens contratados, pagos e a realizar</p>
+            </div>
+          </div>
+          <div id="supplierGrid" class="supplier-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB: PROJECTS & AREAS -->
+      <section id="tab-projects" class="tab-panel" aria-label="Obras e Áreas">
+        <div class="section-actions">
+          <div>
+            <h2>Obras &amp; Áreas</h2>
+            <p class="card-sub">Gerencie unidades, tetos de orçamento e ambientes de cada reforma</p>
+          </div>
+          <button type="button" id="newProjectBtn" class="btn btn-primary">+ Nova obra</button>
+        </div>
+
+        <div id="projectsGrid" class="projects-grid"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Reforma Hub · 100% estático (HTML/CSS/JS), sem servidor e sem Supabase.</span>
+        <span id="footerMeta"></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- TASK MODAL -->
+  <dialog id="taskModal" class="modal">
+    <form id="taskForm" method="dialog" class="modal-box">
+      <div class="modal-header">
+        <h3 id="taskModalTitle">Nova tarefa</h3>
+        <button type="button" class="btn btn-icon" data-close-dialog="taskModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="tfId" />
+
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="tfTitle">Título da tarefa *</label>
+            <input type="text" id="tfTitle" required maxlength="180" placeholder="Ex.: Instalar bancada em granito na cozinha" />
+          </div>
+
+          <div class="field">
+            <label for="tfProject">Obra *</label>
+            <select id="tfProject" required></select>
+          </div>
+
+          <div class="field">
+            <label for="tfArea">Área *</label>
+            <select id="tfArea" required></select>
+          </div>
+
+          <div class="field">
+            <label for="tfCategory">Categoria</label>
+            <select id="tfCategory"></select>
+          </div>
+
+          <div class="field">
+            <label for="tfStatus">Status</label>
+            <select id="tfStatus">
+              <option value="pendente">Pendente</option>
+              <option value="em_andamento">Em andamento</option>
+              <option value="pausado">Pausado</option>
+              <option value="concluido">Concluído</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tfPriority">Prioridade</label>
+            <select id="tfPriority">
+              <option value="alta">Alta</option>
+              <option value="media" selected>Média</option>
+              <option value="baixa">Baixa</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tfDueDate">Prazo</label>
+            <input type="date" id="tfDueDate" />
+          </div>
+
+          <div class="field">
+            <label for="tfProgress">Progresso: <strong id="tfProgressLabel">0%</strong></label>
+            <input type="range" id="tfProgress" min="0" max="100" step="5" value="0" />
+          </div>
+
+          <div class="field">
+            <label for="tfPaymentStatus">Situação financeira</label>
+            <select id="tfPaymentStatus">
+              <option value="em_aberto">Em aberto</option>
+              <option value="cotado">Cotado</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="pago">Pago</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tfEstimated">Valor orçado (R$)</label>
+            <input type="number" id="tfEstimated" min="0" step="0.01" placeholder="0.00" />
+          </div>
+
+          <div class="field">
+            <label for="tfActual">Valor realizado (R$)</label>
+            <input type="number" id="tfActual" min="0" step="0.01" placeholder="0.00" />
+          </div>
+
+          <div class="field">
+            <label for="tfSupplier">Fornecedor / Responsável</label>
+            <input type="text" id="tfSupplier" maxlength="100" placeholder="Ex.: Equipe Marcos Obra" />
+          </div>
+
+          <div class="field">
+            <label for="tfSupplierPhone">Contato do fornecedor</label>
+            <input type="text" id="tfSupplierPhone" maxlength="40" placeholder="Opcional (WhatsApp / Tel)" />
+          </div>
+
+          <div class="field span-2">
+            <label for="tfNotes">Observações</label>
+            <textarea id="tfNotes" rows="3" maxlength="1000" placeholder="Detalhes técnicos, metragem, links de referência, condições de pagamento..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="tfDeleteBtn" class="btn btn-danger-outline hidden">Excluir</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" data-close-dialog="taskModal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar tarefa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- PROJECT MODAL -->
+  <dialog id="projectModal" class="modal modal-sm">
+    <form id="projectForm" method="dialog" class="modal-box">
+      <div class="modal-header">
+        <h3 id="projectModalTitle">Nova obra</h3>
+        <button type="button" class="btn btn-icon" data-close-dialog="projectModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="pfId" />
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="pfName">Nome da obra *</label>
+            <input type="text" id="pfName" required maxlength="80" placeholder="Ex.: Casa de Praia" />
+          </div>
+          <div class="field span-2">
+            <label for="pfDescription">Descrição</label>
+            <textarea id="pfDescription" rows="2" maxlength="300" placeholder="Resumo do escopo da reforma"></textarea>
+          </div>
+          <div class="field span-2">
+            <label for="pfBudgetCap">Teto de orçamento (R$)</label>
+            <input type="number" id="pfBudgetCap" min="0" step="100" placeholder="Ex.: 120000" />
+          </div>
+          <div class="field span-2" id="pfInitialAreaWrap">
+            <label for="pfInitialArea">Área inicial</label>
+            <input type="text" id="pfInitialArea" maxlength="60" placeholder="Ex.: Área Geral" value="Área Geral" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="pfDeleteBtn" class="btn btn-danger-outline hidden">Excluir obra</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" data-close-dialog="projectModal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar obra</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SYNC / DATA MODAL -->
+  <dialog id="syncModal" class="modal modal-lg">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Compartilhar &amp; Sincronizar Dados</h3>
+        <button type="button" class="btn btn-icon" data-close-dialog="syncModal" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body sync-sections">
+        <div class="callout">
+          <strong>Como funciona no GitHub Pages (sem Supabase):</strong> tudo fica salvo automaticamente neste navegador (<code>localStorage</code>). Para outra pessoa abrir exatamente os seus dados atualizados, escolha um dos 3 métodos abaixo.
+        </div>
+
+        <!-- 1. SHARE LINK -->
+        <section class="sync-card">
+          <div class="sync-card-head">
+            <div>
+              <h4>1. Enviar agora via link (zero configuração)</h4>
+              <p>Compacta os dados atuais na própria URL (<code>#data=...</code>). Ideal para mandar no WhatsApp.</p>
+            </div>
+            <button type="button" id="generateShareLinkBtn" class="btn btn-primary btn-sm">Gerar e copiar link</button>
+          </div>
+          <div id="shareLinkResult" class="share-result hidden">
+            <input type="text" id="shareLinkInput" readonly />
+            <span id="shareLinkMeta" class="muted"></span>
+          </div>
+        </section>
+
+        <!-- 2. BACKUP JSON -->
+        <section class="sync-card">
+          <div class="sync-card-head">
+            <div>
+              <h4>2. Backup / Importar arquivo JSON</h4>
+              <p>Troque um arquivo <code>.json</code> ou salve cópia de segurança. Na importação você pode mesclar por versão (<code>updated_at</code>).</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="exportJsonBtn" class="btn btn-subtle btn-sm">Baixar JSON</button>
+            <label class="btn btn-subtle btn-sm file-btn">
+              Importar (Mesclar)
+              <input type="file" id="importMergeInput" accept=".json,application/json" hidden />
+            </label>
+            <label class="btn btn-subtle btn-sm file-btn">
+              Importar (Substituir)
+              <input type="file" id="importReplaceInput" accept=".json,application/json" hidden />
+            </label>
+            <button type="button" id="resetSeedBtn" class="btn btn-danger-outline btn-sm">Restaurar exemplo</button>
+          </div>
+        </section>
+
+        <!-- 3. OPTIONAL GITHUB REPO SYNC -->
+        <section class="sync-card">
+          <div class="sync-card-head">
+            <div>
+              <h4>3. Sync compartilhado direto no GitHub (opcional)</h4>
+              <p>Salva um arquivo <code>data/seed.json</code> no próprio repositório via GitHub REST API (com trava de conflito por <code>sha</code>). O token fica salvo apenas neste navegador e <strong>nunca</strong> vai para backups ou links. Em repositórios públicos, não salve dados sensíveis (CPF, telefones privados ou dados bancários) em <code>data/seed.json</code>.</p>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ghRepo">Repositório (owner/repo)</label>
+              <input type="text" id="ghRepo" placeholder="ex.: seu-usuario/reforma-hub" />
+            </div>
+            <div class="field">
+              <label for="ghBranch">Branch</label>
+              <input type="text" id="ghBranch" value="main" placeholder="main" />
+            </div>
+            <div class="field">
+              <label for="ghPath">Caminho do arquivo JSON</label>
+              <input type="text" id="ghPath" value="data/seed.json" placeholder="data/seed.json" />
+            </div>
+            <div class="field">
+              <label for="ghToken">Fine-grained Token (Contents: R/W)</label>
+              <input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_..." />
+            </div>
+          </div>
+          <div class="btn-row mt-sm">
+            <button type="button" id="ghSaveConfigBtn" class="btn btn-subtle btn-sm">Salvar config local</button>
+            <button type="button" id="ghPullBtn" class="btn btn-subtle btn-sm">Puxar do GitHub</button>
+            <button type="button" id="ghPushBtn" class="btn btn-primary btn-sm">Publicar no GitHub</button>
+            <button type="button" id="ghClearConfigBtn" class="btn btn-ghost btn-sm">Limpar token</button>
+          </div>
+          <p id="ghStatusMsg" class="muted mt-xs"></p>
+        </section>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="syncModal">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- TOAST -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
